@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Owaiz &amp; Saleha · Valima Invitation</title>
+  <meta name="description" content="Shaista &amp; Riyaz request your gracious presence for the Valima of Owaiz &amp; Saleha — Tuesday, 26th Jan 2027, Bengaluru.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Great+Vibes&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="curtain-locked">
+
+  <!-- Ambient floating pearl motes -->
+  <canvas id="ambient-canvas" aria-hidden="true"></canvas>
+
+  <!-- Main Invitation Shell -->
+  <div class="invitation-shell" id="invitation-shell">
+
+    <!-- Floating Controls -->
+    <div class="top-controls" id="top-controls" aria-label="Invitation controls">
+      <button type="button" class="pill-btn" id="replay-curtain-btn" title="Close and replay pearl curtain">
+        <span class="pearl-dot" aria-hidden="true"></span>
+        <span>Curtain</span>
+      </button>
+      <div class="top-controls-right">
+        <button type="button" class="pill-btn icon-only" id="sound-toggle-btn" aria-pressed="true" title="Toggle subtle chime audio">
+          <svg id="sound-icon-on" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M11 5L6 9H2v6h4l5 4V5z"/>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+          </svg>
+          <svg id="sound-icon-off" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" hidden>
+            <path d="M11 5L6 9H2v6h4l5 4V5z"/>
+            <line x1="23" y1="9" x2="17" y2="15"/>
+            <line x1="17" y1="9" x2="23" y2="15"/>
+          </svg>
+        </button>
+        <button type="button" class="pill-btn" id="nav-toggle-btn" aria-expanded="false" aria-controls="section-drawer" title="Jump to section">
+          <span>Menu</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Quick Section Drawer -->
+    <nav class="section-drawer" id="section-drawer" aria-label="Invitation sections" hidden>
+      <a href="#hero">Invitation</a>
+      <a href="#countdown">Countdown</a>
+      <a href="#moment">Keepsake</a>
+      <a href="#welcome">Welcome</a>
+      <a href="#venue">Venue</a>
+      <a href="#dress">Attire</a>
+      <a href="#day">Programme</a>
+      <a href="#gifts">Blessings</a>
+      <a href="#stay">Directions</a>
+      <a href="#faq">Details</a>
+      <a href="#rsvp">RSVP</a>
+    </nav>
+
+    <!-- =========================================================
+         1 & 2. HERO + VERLET-PHYSICS PEARL CURTAIN (TIED BACK WITH SILK BOWS)
+    ========================================================== -->
+    <header id="hero" class="hero-section">
+      <div class="hero-bg" id="hero-bg" aria-hidden="true"></div>
+      <div class="hero-edge-fade" aria-hidden="true"></div>
+
+      <!-- Valima Editorial Typography -->
+      <div class="hero-content">
+        <!-- Hosts -->
+        <div class="hero-host-block hero-anim">
+          <p class="hero-hosts" data-bind="hosts">Shaista &amp; Riyaz</p>
+          <p class="hero-invite-line" data-bind="inviteLine1">Request your gracious presence</p>
+          <p class="hero-invite-line" data-bind="inviteLine2">for the Valima of their son</p>
+        </div>
+
+        <!-- Couple & Bride Lineage -->
+        <div class="hero-couple-block hero-anim">
+          <h1 class="couple-names">
+            <span data-bind="partnerOne">Owaiz</span>
+            <span class="amp">&amp;</span>
+            <span data-bind="partnerTwo">Saleha</span>
+          </h1>
+          <p class="bride-lineage" data-bind="brideLineage">
+            D/O of Tahera and Late Mohammed Obaid Patel
+          </p>
+        </div>
+
+        <!-- Gold Pearl Divider -->
+        <div class="gold-divider hero-anim" aria-hidden="true">
+          <span></span>
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none">
+            <circle cx="12" cy="12" r="4.2" fill="#e6d7b6" stroke="#b39a62" stroke-width="1"/>
+            <circle cx="10.7" cy="10.7" r="1.3" fill="#fffdf8"/>
+          </svg>
+          <span></span>
+        </div>
+
+        <!-- In Sha Allah & Date -->
+        <div class="hero-date-block hero-anim">
+          <p class="hero-blessing" data-bind="blessing">In Sha Allah</p>
+          <p class="hero-on" data-bind="onLabel">On</p>
+          <p class="hero-day" data-bind="displayDay">Tuesday</p>
+          <p class="hero-date" data-bind="displayDate">26th Jan 2027</p>
+        </div>
+
+        <!-- Dinner & Venue -->
+        <div class="hero-venue-block hero-anim">
+          <p class="hero-time" data-bind="displayTime">Dinner - 8 pm onwards</p>
+          <p class="hero-location" data-bind="displayLocation">Location - Cutchi Memon Jamath khana</p>
+          <p class="hero-city" data-bind="city">Bengaluru</p>
+        </div>
+
+        <a href="#countdown" class="scroll-cue hero-anim" aria-label="Scroll to Valima details">
+          <span>Scroll</span>
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4">
+            <path d="M6 9l6 6 6-6"/>
+          </svg>
+        </a>
+      </div>
+
+      <!-- Interactive Pearl Curtain -->
+      <div id="intro" class="curtain-stage" aria-label="Interactive pearl curtain">
+        <canvas id="pearl-curtain-canvas"></canvas>
+
+        <!-- Sculpted Champagne Silk Ribbon Tie-Back Bows -->
+        <div class="silk-bow silk-bow-left" id="bow-left" aria-hidden="true">
+          <svg viewBox="0 0 130 165" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="silkL1" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#fbf5e8"/>
+                <stop offset="45%" stop-color="#e5d5b6"/>
+                <stop offset="100%" stop-color="#bda473"/>
+              </linearGradient>
+              <linearGradient id="silkL2" x1="1" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#f2e6cf"/>
+                <stop offset="55%" stop-color="#d7c298"/>
+                <stop offset="100%" stop-color="#a88f5a"/>
+              </linearGradient>
+            </defs>
+            <path d="M4 58 C22 52, 46 56, 62 66 C48 76, 22 78, 4 74 Z" fill="url(#silkL2)"/>
+            <path d="M56 70 C44 98, 28 128, 18 158 C30 150, 39 149, 47 157 C52 126, 60 98, 66 72 Z" fill="url(#silkL1)"/>
+            <path d="M68 72 C79 102, 88 126, 100 152 C88 145, 79 147, 70 155 C65 124, 62 98, 62 72 Z" fill="url(#silkL2)"/>
+            <path d="M60 64 C28 32, 8 44, 14 66 C20 84, 42 78, 60 66 Z" fill="url(#silkL1)" stroke="#fffaf0" stroke-width="0.9"/>
+            <path d="M24 58 C36 52, 48 56, 56 64" stroke="#b39a62" stroke-opacity="0.45" stroke-width="1"/>
+            <path d="M66 64 C96 30, 118 44, 112 66 C106 84, 82 78, 66 66 Z" fill="url(#silkL1)" stroke="#fffaf0" stroke-width="0.9"/>
+            <path d="M102 58 C90 52, 78 56, 70 64" stroke="#b39a62" stroke-opacity="0.45" stroke-width="1"/>
+            <ellipse cx="63" cy="65" rx="11" ry="9" fill="url(#silkL2)" stroke="#fffaf0" stroke-width="0.8"/>
+            <circle cx="63" cy="65" r="4.2" fill="#fffdf8" stroke="#b39a62" stroke-width="0.7"/>
+          </svg>
+        </div>
+
+        <div class="silk-bow silk-bow-right" id="bow-right" aria-hidden="true">
+          <svg viewBox="0 0 130 165" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="silkR1" x1="1" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#fbf5e8"/>
+                <stop offset="45%" stop-color="#e5d5b6"/>
+                <stop offset="100%" stop-color="#bda473"/>
+              </linearGradient>
+              <linearGradient id="silkR2" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#f2e6cf"/>
+                <stop offset="55%" stop-color="#d7c298"/>
+                <stop offset="100%" stop-color="#a88f5a"/>
+              </linearGradient>
+            </defs>
+            <path d="M126 58 C108 52, 84 56, 68 66 C82 76, 108 78, 126 74 Z" fill="url(#silkR2)"/>
+            <path d="M74 70 C86 98, 102 128, 112 158 C100 150, 91 149, 83 157 C78 126, 70 98, 64 72 Z" fill="url(#silkR1)"/>
+            <path d="M62 72 C51 102, 42 126, 30 152 C42 145, 51 147, 60 155 C65 124, 68 98, 68 72 Z" fill="url(#silkR2)"/>
+            <path d="M70 64 C102 32, 122 44, 116 66 C110 84, 88 78, 70 66 Z" fill="url(#silkR1)" stroke="#fffaf0" stroke-width="0.9"/>
+            <path d="M106 58 C94 52, 82 56, 74 64" stroke="#b39a62" stroke-opacity="0.45" stroke-width="1"/>
+            <path d="M64 64 C34 30, 12 44, 18 66 C24 84, 48 78, 64 66 Z" fill="url(#silkR1)" stroke="#fffaf0" stroke-width="0.9"/>
+            <path d="M28 58 C40 52, 52 56, 60 64" stroke="#b39a62" stroke-opacity="0.45" stroke-width="1"/>
+            <ellipse cx="67" cy="65" rx="11" ry="9" fill="url(#silkR2)" stroke="#fffaf0" stroke-width="0.8"/>
+            <circle cx="67" cy="65" r="4.2" fill="#fffdf8" stroke="#b39a62" stroke-width="0.7"/>
+          </svg>
+        </div>
+
+        <!-- Center Crest & Finger-Parting Cue -->
+        <div class="curtain-ui" id="curtain-ui">
+          <div class="curtain-crest">
+            <span class="curtain-monogram" data-bind="monogram">O &amp; S</span>
+            <span class="curtain-date"><span data-bind="displayDate">26th Jan 2027</span> · <span data-bind="city">Bengaluru</span></span>
+          </div>
+          <div class="curtain-hint">
+            <div class="swipe-arrows" aria-hidden="true">
+              <span class="arrow-left">&larr;</span>
+              <span class="swipe-pearl"></span>
+              <span class="arrow-right">&rarr;</span>
+            </div>
+            <p>Part the pearls with your finger</p>
+            <button type="button" class="curtain-open-btn" id="open-curtain-btn">Open Invitation</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <!-- =========================================================
+           3. COUNTDOWN
+      ========================================================== -->
+      <section id="countdown" class="section reveal">
+        <p class="eyebrow">In Sha Allah</p>
+        <h2 class="section-title">Until the Valima</h2>
+
+        <div class="countdown-grid" id="countdown-grid" role="timer" aria-live="polite">
+          <div class="count-box">
+            <span class="count-num" id="cd-days">000</span>
+            <span class="count-lbl">Days</span>
+          </div>
+          <div class="count-box">
+            <span class="count-num" id="cd-hours">00</span>
+            <span class="count-lbl">Hours</span>
+          </div>
+          <div class="count-box">
+            <span class="count-num" id="cd-mins">00</span>
+            <span class="count-lbl">Minutes</span>
+          </div>
+          <div class="count-box">
+            <span class="count-num" id="cd-secs">00</span>
+            <span class="count-lbl">Seconds</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Botanical Embroidered Divider -->
+      <div class="botanical-divider reveal" aria-hidden="true">
+        <img src="assets/botanical-divider.jpg" alt="" loading="lazy">
+      </div>
+
+      <!-- =========================================================
+           4. SCRATCH-TO-REVEAL VALIMA KEEPSAKE (WITH PEARL-DUST SPARKLES)
+      ========================================================== -->
+      <section id="moment" class="section reveal">
+        <p class="eyebrow" data-bind="momentEyebrow">Valima Celebration</p>
+        <h2 class="section-title" data-bind="momentHeading">An Evening of Blessings</h2>
+        <p class="section-lead" data-bind="momentHint">Rub the pearlescent veil with your finger to reveal</p>
+
+        <div class="scratch-frame">
+          <div class="scratch-stage" id="scratch-stage">
+            <img id="moment-photo" src="assets/valima-keepsake.jpg" alt="Valima floral garden pavilion keepsake" class="scratch-photo">
+            <canvas id="scratch-canvas" class="scratch-canvas" aria-label="Scratch to reveal Valima keepsake"></canvas>
+            <canvas id="scratch-sparkle-canvas" class="scratch-sparkle-canvas" aria-hidden="true"></canvas>
+          </div>
+          <div class="scratch-footer">
+            <span class="scratch-caption" data-bind="momentCaption">26th Jan 2027 · Bengaluru</span>
+            <div class="scratch-actions">
+              <button type="button" class="text-btn" id="scratch-reveal-btn">Reveal</button>
+              <button type="button" class="text-btn" id="scratch-reset-btn" hidden>Reset</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           5. WELCOME NOTE FRAMED BY EMBROIDERED DOVES
+      ========================================================== -->
+      <section id="welcome" class="section reveal">
+        <div class="welcome-card">
+          <div class="doves-art" aria-hidden="true">
+            <img src="assets/doves-crest.jpg" alt="" loading="lazy">
+          </div>
+          <p class="eyebrow" data-bind="welcomeEyebrow">Bismillahir Rahmanir Rahim</p>
+          <h2 class="section-title" data-bind="welcomeHeading">A Joyous Beginning</h2>
+          <div class="welcome-body" id="welcome-paragraphs"></div>
+          <p class="welcome-signature" data-bind="welcomeSignature">With warm regards, Shaista &amp; Riyaz</p>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           6. VALIMA & DINNER VENUE
+      ========================================================== -->
+      <section id="venue" class="section reveal">
+        <p class="eyebrow">Where &amp; When</p>
+        <h2 class="section-title">Valima &amp; Dinner</h2>
+
+        <div class="villa-vignette" aria-hidden="true">
+          <img src="assets/venue-villa.jpg" alt="" loading="lazy">
+        </div>
+
+        <div class="venue-list" id="venue-list"></div>
+
+        <div class="calendar-cta">
+          <button type="button" class="outline-btn" id="download-ics-btn">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6">
+              <rect x="3" y="4" width="18" height="18" rx="2"/>
+              <path d="M16 2v4M8 2v4M3 10h18"/>
+            </svg>
+            <span>Add to Calendar</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Botanical Embroidered Divider -->
+      <div class="botanical-divider reveal" aria-hidden="true">
+        <img src="assets/botanical-divider.jpg" alt="" loading="lazy">
+      </div>
+
+      <!-- =========================================================
+           7. ATTIRE — PENDULUM PHYSICS SILK SWATCHES
+      ========================================================== -->
+      <section id="dress" class="section reveal">
+        <p class="eyebrow" data-bind="dressEyebrow">Attire</p>
+        <h2 class="section-title" data-bind="dressHeading">Traditional &amp; Festive</h2>
+        <p class="section-lead" data-bind="dressDescription"></p>
+
+        <div class="swatch-bar" aria-hidden="true"></div>
+        <div class="swatch-rack" id="swatch-rack" aria-label="Valima colour palette"></div>
+        <p class="swatch-mood" id="swatch-mood">Brush or tap any silk swatch</p>
+      </section>
+
+      <!-- =========================================================
+           8. PROGRAMME — HANGING SILK-CORD PAPER TAGS
+      ========================================================== -->
+      <section id="day" class="section reveal">
+        <p class="eyebrow">The Evening</p>
+        <h2 class="section-title">Programme</h2>
+
+        <ol class="programme-tags" id="programme-timeline"></ol>
+      </section>
+
+      <!-- Botanical Embroidered Divider -->
+      <div class="botanical-divider reveal" aria-hidden="true">
+        <img src="assets/botanical-divider.jpg" alt="" loading="lazy">
+      </div>
+
+      <!-- =========================================================
+           9. BLESSINGS & DUAS — BOTANICAL-LINED 3D WAX-SEAL ENVELOPE
+      ========================================================== -->
+      <section id="gifts" class="section reveal">
+        <p class="eyebrow" data-bind="giftsEyebrow">Duas &amp; Blessings</p>
+        <h2 class="section-title" data-bind="giftsHeading">Your presence is our gift</h2>
+        <p class="section-lead" data-bind="giftsMessage"></p>
+
+        <div class="envelope-stage">
+          <div class="envelope" id="gift-envelope" role="button" tabindex="0" aria-expanded="false" aria-label="Open keepsake blessing envelope">
+            <div class="env-back"></div>
+
+            <!-- Keepsake Dua & Blessing Note inside envelope -->
+            <div class="env-letter" id="env-letter">
+              <span class="letter-eyebrow" data-bind="cardEyebrow">With Gratitude</span>
+              <p class="letter-holder" data-bind="cardTitle">Owaiz &amp; Saleha</p>
+              <p class="letter-dua" data-bind="cardDua">“Barakallahu lakuma wa baraka alaikuma wa jama'a bainakuma fi khair”</p>
+              <p class="letter-sub" data-bind="cardSubtext">No gifts please — your duas &amp; presence mean the world to our families.</p>
+              <button type="button" class="copy-iban-btn" id="copy-iban-btn">Copy Venue &amp; Time</button>
+            </div>
+
+            <div class="env-pocket"></div>
+            <div class="env-flap">
+              <div class="env-flap-front">
+                <div class="wax-seal" aria-hidden="true">
+                  <span data-bind="monogram">O &amp; S</span>
+                </div>
+              </div>
+              <div class="env-flap-liner" aria-hidden="true"></div>
+            </div>
+          </div>
+          <p class="envelope-prompt" id="envelope-prompt" data-bind="envelopePrompt">Tap the wax seal to open keepsake note</p>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           10. DIRECTIONS & STAY
+      ========================================================== -->
+      <section id="stay" class="section reveal">
+        <p class="eyebrow" data-bind="stayEyebrow">Venue &amp; Travel</p>
+        <h2 class="section-title" data-bind="stayHeading">Getting there</h2>
+        <p class="section-lead" data-bind="travelNote"></p>
+
+        <div class="hotel-list" id="hotel-list"></div>
+      </section>
+
+      <!-- =========================================================
+           11. GOOD TO KNOW / FAQ
+      ========================================================== -->
+      <section id="faq" class="section reveal">
+        <p class="eyebrow">Details</p>
+        <h2 class="section-title">Good to Know</h2>
+
+        <div class="faq-list" id="faq-list"></div>
+      </section>
+
+      <!-- =========================================================
+           12. RSVP (WITH WAX SEAL & PETAL/PEARL SHOWER)
+      ========================================================== -->
+      <section id="rsvp" class="section section-rsvp reveal">
+        <div class="rsvp-card">
+          <p class="eyebrow" data-bind="rsvpEyebrow">Kindly Reply</p>
+          <h2 class="section-title" data-bind="rsvpHeading">RSVP</h2>
+          <p class="rsvp-deadline" data-bind="rsvpDeadline">We look forward to welcoming you, In Sha Allah</p>
+
+          <form id="rsvp-form" class="rsvp-form" novalidate>
+            <div class="attend-toggle" role="radiogroup" aria-label="Attendance">
+              <label class="attend-option">
+                <input type="radio" name="attending" value="yes" checked>
+                <span>In Sha Allah Attending</span>
+              </label>
+              <label class="attend-option">
+                <input type="radio" name="attending" value="no">
+                <span>Sending Duas Afar</span>
+              </label>
+            </div>
+
+            <div class="field">
+              <label for="rsvp-name">Full Name / Family Name</label>
+              <input type="text" id="rsvp-name" name="name" placeholder="e.g. Ahmed &amp; Family" required>
+            </div>
+
+            <div class="field">
+              <label for="rsvp-email">Phone or Email (Optional)</label>
+              <input type="text" id="rsvp-email" name="contact" placeholder="Phone number or email">
+            </div>
+
+            <div class="field-row" id="rsvp-extra-fields">
+              <div class="field">
+                <label for="rsvp-guests">Guests</label>
+                <select id="rsvp-guests" name="guests">
+                  <option value="1">1 Guest</option>
+                  <option value="2" selected>2 Guests</option>
+                  <option value="3">3 Guests</option>
+                  <option value="4">4 Guests</option>
+                  <option value="5+">5+ Family</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="rsvp-diet">Special Notes</label>
+                <input type="text" id="rsvp-diet" name="notes" placeholder="Optional">
+              </div>
+            </div>
+
+            <div class="field" id="rsvp-song-field">
+              <label for="rsvp-song">Duas &amp; Well-Wishes for Owaiz &amp; Saleha</label>
+              <input type="text" id="rsvp-song" name="wishes" placeholder="Write a blessing…">
+            </div>
+
+            <p class="rsvp-error" id="rsvp-error" role="alert" hidden></p>
+
+            <button type="submit" class="primary-btn" id="rsvp-submit-btn">Seal &amp; Send Reply</button>
+          </form>
+
+          <div class="rsvp-done" id="rsvp-done" hidden>
+            <div class="done-seal" aria-hidden="true">
+              <span data-bind="monogram">O &amp; S</span>
+            </div>
+            <h3 id="rsvp-done-title">JazakAllah Khair!</h3>
+            <p id="rsvp-done-msg">We have received your reply and look forward to welcoming you.</p>
+            <button type="button" class="text-btn" id="rsvp-edit-btn">Update response</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="inv-footer">
+      <div class="botanical-divider compact" aria-hidden="true">
+        <img src="assets/botanical-divider.jpg" alt="" loading="lazy">
+      </div>
+      <p class="footer-monogram" data-bind="monogram">O &amp; S</p>
+      <p class="footer-hosts">With Best Compliments from <span data-bind="hosts">Shaista &amp; Riyaz</span></p>
+      <p class="footer-date"><span data-bind="displayDate">26th Jan 2027</span> · <span data-bind="city">Bengaluru</span></p>
+    </footer>
+
+  </div>
+
+  <!-- Toast notification -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Celebration canvas for RSVP fluttering rose petals & pearls -->
+  <canvas id="celebration-canvas" aria-hidden="true"></canvas>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
