@@ -1343,7 +1343,7 @@
 
       // Center embossed prompt
       ctx.fillStyle = "#4b5a35";
-      ctx.font = "italic 23px 'Cormorant Garamond', Georgia, serif";
+      ctx.font = "italic 23px 'census-variable', 'Philosopher', 'Cormorant Garamond', Georgia, serif";
       ctx.textAlign = "center";
       ctx.fillText("Scratch to reveal", w / 2, h / 2 - 4);
       ctx.font = "500 9.5px 'Montserrat', sans-serif";

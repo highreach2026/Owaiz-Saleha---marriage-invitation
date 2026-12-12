@@ -21,8 +21,8 @@
   --deep: #556b3a;
   --shadow: rgba(58, 52, 36, 0.12);
 
-  --font-serif: 'Cormorant Garamond', Georgia, serif;
-  --font-script: 'Great Vibes', cursive;
+  --font-serif: 'census-variable', 'Philosopher', 'Cormorant Garamond', Georgia, serif;
+  --font-script: 'novantique-script', 'Pinyon Script', cursive;
   --font-sans: 'Montserrat', -apple-system, BlinkMacSystemFont, sans-serif;
 
   --shell-width: 430px;
