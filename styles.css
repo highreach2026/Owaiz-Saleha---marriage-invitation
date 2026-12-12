@@ -51,10 +51,10 @@ body {
   overflow-x: hidden;
 }
 
+html.curtain-locked,
 body.curtain-locked {
   overflow: hidden;
-  height: 100vh;
-  height: 100dvh;
+  overscroll-behavior: none;
 }
 
 #ambient-canvas,

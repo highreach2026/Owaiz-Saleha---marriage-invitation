@@ -15,6 +15,30 @@
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
+  // Prevent browser scroll-restoration from trapping the user mid-page behind a locked curtain on refresh
+  if ("scrollRestoration" in history) {
+    history.scrollRestoration = "manual";
+  }
+
+  function resetScrollToTopInstant() {
+    const root = document.documentElement;
+    const prev = root.style.scrollBehavior;
+    root.style.scrollBehavior = "auto";
+    window.scrollTo(0, 0);
+    root.scrollTop = 0;
+    if (document.body) document.body.scrollTop = 0;
+    requestAnimationFrame(() => {
+      root.style.scrollBehavior = prev;
+    });
+  }
+
+  resetScrollToTopInstant();
+  window.addEventListener("pageshow", () => {
+    if (document.body && document.body.classList.contains("curtain-locked")) {
+      resetScrollToTopInstant();
+    }
+  });
+
   /* =========================================================================
      Toast Feedback
      ========================================================================= */
@@ -193,9 +217,9 @@
       stayEyebrow: CFG.stay.eyebrow,
       stayHeading: CFG.stay.heading,
       travelNote: CFG.stay.travelNote,
-      rsvpEyebrow: CFG.rsvp.eyebrow,
-      rsvpHeading: CFG.rsvp.heading,
-      rsvpDeadline: CFG.rsvp.deadline
+      rsvpEyebrow: CFG.rsvp?.eyebrow,
+      rsvpHeading: CFG.rsvp?.heading,
+      rsvpDeadline: CFG.rsvp?.deadline
     };
 
     $$("[data-bind]").forEach((el) => {
@@ -268,7 +292,7 @@
     }
 
     const fl = $("#faq-list");
-    if (fl) {
+    if (fl && Array.isArray(CFG.faq)) {
       fl.innerHTML = CFG.faq
         .map(
           (f, i) => `
@@ -390,10 +414,12 @@
     let isParted = false;
     let isDragging = false;
     let dragStartX = 0;
+    let dragStartY = 0;
     let dragStartProgress = 0;
-    let lastDragX = 0;
+    let lastDragDelta = 0;
     let lastDragTime = 0;
     let dragFlickSpeed = 0;
+    let wheelAccum = 0;
     let ptr = { x: -999, y: -999, vx: 0, vy: 0, active: false };
     let heroVisible = true;
     let rafId = null;
@@ -572,6 +598,7 @@
         if (openProgress > 0.36) {
           if (!stage.classList.contains("is-parted")) stage.classList.add("is-parted");
           if (document.body.classList.contains("curtain-locked")) {
+            document.documentElement.classList.remove("curtain-locked");
             document.body.classList.remove("curtain-closing", "curtain-locked");
           }
         }
@@ -949,22 +976,26 @@
         window.scrollTo({ top: 0, behavior: "smooth" });
       }
       setTimeout(() => {
+        resetScrollToTopInstant();
         isParted = false;
         targetProgress = 0;
+        wheelAccum = 0;
         stage.classList.remove("is-parted");
+        document.documentElement.classList.add("curtain-locked");
         document.body.classList.add("curtain-closing", "curtain-locked");
         SoundFX.playCurtainCloseChord();
         startLoop();
-      }, needsScroll ? 320 : 0);
+      }, needsScroll ? 360 : 0);
     }
 
-    // Pointer / Touch gestures — smooth continuous 1:1 fold/unfold tracking + flick momentum
+    // Pointer / Touch gestures — horizontal OR upward scroll-swipe 1:1 tracking + flick momentum
     stage.addEventListener("pointerdown", (e) => {
       if (isParted || e.target.closest("button")) return;
       const rect = stage.getBoundingClientRect();
       isDragging = true;
       dragStartX = e.clientX;
-      lastDragX = e.clientX;
+      dragStartY = e.clientY;
+      lastDragDelta = 0;
       lastDragTime = performance.now();
       dragFlickSpeed = 0;
       dragStartProgress = openProgress;
@@ -987,15 +1018,33 @@
       if (!isDragging) return;
       const now = performance.now();
       const dtMs = Math.max(4, now - lastDragTime);
-      const prevDelta = Math.abs(lastDragX - dragStartX);
-      const currDelta = Math.abs(e.clientX - dragStartX);
-      const instSpeed = (currDelta - prevDelta) / dtMs; // positive when parting further open
+      const horizDelta = Math.abs(e.clientX - dragStartX);
+      const upSwipeDelta = Math.max(0, dragStartY - e.clientY) * 0.85;
+      const currDelta = Math.max(horizDelta, upSwipeDelta);
+      const instSpeed = (currDelta - lastDragDelta) / dtMs;
       dragFlickSpeed = dragFlickSpeed * 0.6 + instSpeed * 0.4;
-      lastDragX = e.clientX;
+      lastDragDelta = currDelta;
       lastDragTime = now;
 
       targetProgress = clamp(dragStartProgress + currDelta / (width * 0.46), 0, 1);
     });
+
+    // Mouse-wheel / trackpad downward scroll while curtain is closed smoothly parts the curtain
+    stage.addEventListener(
+      "wheel",
+      (e) => {
+        if (isParted) return;
+        if (e.deltaY > 0) {
+          wheelAccum += e.deltaY;
+          targetProgress = clamp(wheelAccum / 240, 0, 1);
+          startLoop();
+          if (wheelAccum > 75) {
+            openCurtain();
+          }
+        }
+      },
+      { passive: true }
+    );
 
     function onUp() {
       if (!isDragging) return;
