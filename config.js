@@ -94,14 +94,16 @@ window.INVITATION_CONFIG = {
       {
         name: "Cutchi Memon Jamath Khana",
         distance: "Venue Map",
-        note: "Tap to open live directions in Google Maps for Bengaluru.",
-        url: "https://www.google.com/maps/search/?api=1&query=Cutchi+Memon+Jamath+Khana+Bengaluru"
+        note: "Tap to view or open live directions in Google Maps for Bengaluru.",
+        url: "https://www.google.com/maps/search/?api=1&query=Cutchi+Memon+Jamath+Khana+Bengaluru",
+        embedUrl: "https://maps.google.com/maps?q=Cutchi+Memon+Jamath+Khana+Bengaluru&t=&z=15&ie=UTF8&iwloc=&output=embed"
       },
       {
         name: "Central Bengaluru Hotels",
         distance: "10–15 min away",
         note: "Convenient stays around MG Road, Richmond Road, and Commercial Street.",
-        url: "https://www.google.com/maps/search/?api=1&query=Hotels+near+Cutchi+Memon+Jamath+Khana+Bengaluru"
+        url: "https://www.google.com/maps/search/?api=1&query=Hotels+near+Cutchi+Memon+Jamath+Khana+Bengaluru",
+        embedUrl: "https://maps.google.com/maps?q=Hotels+near+Cutchi+Memon+Jamath+Khana+Bengaluru&t=&z=14&ie=UTF8&iwloc=&output=embed"
       }
     ]
   },

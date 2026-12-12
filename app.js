@@ -393,13 +393,21 @@
       hl.innerHTML = CFG.stay.hotels
         .map(
           (h) => `
-          <a class="hotel-card" href="${h.url}" target="_blank" rel="noopener">
+          <article class="hotel-card">
             <div class="hotel-top">
               <span class="hotel-name">${h.name}</span>
               <span class="hotel-dist">${h.distance}</span>
             </div>
             <p class="hotel-note">${h.note}</p>
-          </a>`
+            ${
+              h.embedUrl
+                ? `<div class="hotel-map-wrap">
+                    <iframe class="hotel-map" src="${h.embedUrl}" title="${h.name} map" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+                  </div>`
+                : ""
+            }
+            <a class="map-link" href="${h.url}" target="_blank" rel="noopener">Open in Maps &rarr;</a>
+          </article>`
         )
         .join("");
     }

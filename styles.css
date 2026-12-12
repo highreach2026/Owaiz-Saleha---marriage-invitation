@@ -1411,6 +1411,24 @@ body.curtain-closing .hero-anim {
   font-size: 15.5px;
   color: var(--ink-muted);
   line-height: 1.45;
+  margin-bottom: 12px;
+}
+
+.hotel-map-wrap {
+  width: 100%;
+  height: 185px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--gold-line);
+  background: var(--card);
+  margin-bottom: 11px;
+}
+
+.hotel-map {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
 }
 
 /* ==========================================================================
