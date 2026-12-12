@@ -35,7 +35,6 @@
 }
 
 html {
-  scroll-behavior: smooth;
   background: #dfd7c6;
   overflow-x: clip;
 }
@@ -249,9 +248,8 @@ body:not(.curtain-locked) .top-controls {
   background-image: url('assets/hero-garden.png');
   background-size: cover;
   background-position: center top;
-  transform: scale(1.03);
-  transition: transform 2.2s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform;
+  transform: scale(1.02);
+  transition: transform 1.1s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 body:not(.curtain-locked) .hero-bg {
@@ -1750,3 +1748,172 @@ body.curtain-closing .hero-anim {
 }
 
 .rsvp-error { font-size: 16px; line-height: 1.4; text-align: center; color: #8a2b1c; }
+
+/* ==========================================================================
+   Mobile & Small-Screen Responsive Media Queries
+   ========================================================================== */
+
+@media (max-width: 768px) {
+  /* Disable heavy fixed SVG turbulence blend overlay on mobile GPUs for 60fps scroll */
+  .invitation-shell::before {
+    display: none;
+  }
+
+  /* Keep hero background static on mobile scroll so upward scroll never stutters */
+  .hero-bg {
+    transition: none;
+    transform: none !important;
+  }
+
+  .top-controls {
+    top: max(12px, env(safe-area-inset-top));
+    width: calc(100vw - 24px);
+  }
+}
+
+@media (max-width: 480px) {
+  .invitation-shell {
+    max-width: 100%;
+    box-shadow: none;
+  }
+
+  .hero-section {
+    min-height: 100svh;
+    padding: 88px 22px 36px;
+  }
+
+  .hero-content {
+    max-width: 248px;
+    padding-top: 2px;
+  }
+
+  .hero-hosts {
+    font-size: 19px;
+  }
+
+  .hero-invite-line {
+    font-size: 14.5px;
+  }
+
+  .couple-names {
+    font-size: clamp(42px, 12vw, 54px);
+  }
+
+  .bride-lineage {
+    font-size: 13.5px;
+    max-width: 230px;
+  }
+
+  .curtain-ui {
+    padding: 58px 18px 36px;
+  }
+
+  .curtain-crest {
+    padding: 14px 30px;
+  }
+
+  .curtain-monogram {
+    font-size: clamp(54px, 16vw, 76px);
+  }
+
+  .curtain-hint {
+    padding: 13px 20px 15px;
+    max-width: calc(100vw - 36px);
+  }
+
+  .silk-bow {
+    width: 74px;
+    height: 94px;
+  }
+
+  .silk-bow-left {
+    left: -18px;
+  }
+
+  .silk-bow-right {
+    right: -18px;
+  }
+
+  .section {
+    padding: 40px 18px;
+  }
+
+  .section-title {
+    font-size: clamp(36px, 9.5vw, 44px);
+  }
+
+  .section-lead {
+    font-size: 16.5px;
+    max-width: 100%;
+    padding: 0 6px;
+  }
+
+  .countdown-grid {
+    gap: 8px;
+    margin-top: 18px;
+  }
+
+  .count-box {
+    padding: 14px 4px 12px;
+  }
+
+  .count-num {
+    font-size: 25px;
+  }
+
+  .scratch-frame {
+    max-width: min(300px, 100%);
+  }
+
+  .swatch-rack {
+    gap: 7px;
+  }
+
+  .swatch-silk {
+    width: 46px;
+    height: 78px;
+  }
+
+  .swatch-name {
+    font-size: 8px;
+    max-width: 52px;
+  }
+
+  .envelope {
+    width: min(292px, calc(100vw - 44px));
+    height: 192px;
+    margin: 82px auto 14px;
+  }
+
+  .env-letter {
+    height: 168px;
+    padding: 14px 12px;
+  }
+
+  .envelope.is-open .env-letter {
+    transform: translateY(-130px);
+  }
+
+  .hotel-map-wrap {
+    height: 170px;
+  }
+}
+
+@media (max-width: 360px) {
+  .hero-section {
+    padding: 78px 16px 30px;
+  }
+
+  .swatch-rack {
+    gap: 5px;
+  }
+
+  .swatch-silk {
+    width: 42px;
+    height: 72px;
+  }
+
+  .count-num {
+    font-size: 22px;
+  }
+}

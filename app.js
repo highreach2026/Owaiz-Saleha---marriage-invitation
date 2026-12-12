@@ -704,7 +704,8 @@
       const rect = hero.getBoundingClientRect();
       const nextW = Math.round(rect.width || Math.min(430, window.innerWidth));
       const nextH = Math.round(rect.height || window.innerHeight);
-      if (nextW === width && nextH === height && strands.length) return;
+      // Ignore small height shifts from mobile browser address bar showing/hiding during scroll
+      if (strands.length && nextW === width && Math.abs(nextH - height) < 140) return;
       width = nextW;
       height = nextH;
       dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -1871,16 +1872,17 @@
     );
     $$(".reveal").forEach((el) => observer.observe(el));
 
-    // Gentle scroll parallax on embroidered garden background
+    // Gentle scroll parallax on embroidered garden background (desktop only; static on mobile for 60fps scroll)
     const heroBg = $("#hero-bg");
     if (heroBg) {
       let ticking = false;
       window.addEventListener(
         "scroll",
         () => {
-          if (ticking || document.body.classList.contains("curtain-locked")) return;
+          if (window.innerWidth <= 768 || ticking || document.body.classList.contains("curtain-locked")) return;
           ticking = true;
           requestAnimationFrame(() => {
+            heroBg.style.transition = "none";
             const y = Math.min(window.scrollY, 700);
             heroBg.style.transform = `translate3d(0, ${(y * 0.14).toFixed(1)}px, 0)`;
             ticking = false;
