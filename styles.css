@@ -528,6 +528,10 @@ body.curtain-closing .hero-anim {
   pointer-events: none;
 }
 
+.curtain-stage.is-parted .curtain-ui {
+  visibility: hidden;
+}
+
 .curtain-ui.ui-inactive .curtain-open-btn,
 .curtain-stage.is-parted .curtain-open-btn {
   pointer-events: none;
@@ -1754,9 +1758,16 @@ body.curtain-closing .hero-anim {
    ========================================================================== */
 
 @media (max-width: 768px) {
-  /* Disable heavy fixed SVG turbulence blend overlay on mobile GPUs for 60fps scroll */
+  /* Disable heavy fixed SVG turbulence blend overlay & backdrop blurs on mobile GPUs for 60fps scroll */
   .invitation-shell::before {
     display: none;
+  }
+
+  .curtain-crest,
+  .curtain-hint {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: rgba(248, 243, 232, 0.94);
   }
 
   /* Keep hero background static on mobile scroll so upward scroll never stutters */

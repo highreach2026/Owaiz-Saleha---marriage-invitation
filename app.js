@@ -563,6 +563,7 @@
     let heroVisible = true;
     let rafId = null;
     let lastFrameMs = 0;
+    let settledFrames = 0;
 
     function clamp(v, min, max) {
       return v < min ? min : v > max ? max : v;
@@ -1080,10 +1081,16 @@
     }
 
     function loop(now) {
-      if (!heroVisible && isParted && openProgress > 0.998) {
-        rafId = null;
-        lastFrameMs = 0;
-        return;
+      if (isParted && openProgress >= 0.998 && Math.abs(openVelocity) < 0.001) {
+        settledFrames++;
+        // Once parted drapes have settled into place, sleep the heavy canvas loop for 0% CPU/GPU scroll overhead
+        if (!heroVisible || settledFrames > 42) {
+          rafId = null;
+          lastFrameMs = 0;
+          return;
+        }
+      } else {
+        settledFrames = 0;
       }
       const dt = lastFrameMs ? Math.min(0.05, Math.max(0.004, (now - lastFrameMs) * 0.001)) : 1 / 60;
       lastFrameMs = now;
@@ -1104,6 +1111,7 @@
       if (isParted && targetProgress === 1) return;
       isParted = true;
       targetProgress = 1;
+      settledFrames = 0;
       if (ui) ui.classList.add("ui-inactive");
       document.documentElement.classList.remove("curtain-locked");
       document.body.classList.remove("curtain-closing", "curtain-locked");
@@ -1125,6 +1133,7 @@
         resetScrollToTopInstant();
         isParted = false;
         targetProgress = 0;
+        settledFrames = 0;
         wheelAccum = 0;
         stage.classList.remove("is-parted");
         document.body.classList.add("curtain-closing", "curtain-locked");
@@ -1223,11 +1232,13 @@
     if (openBtn) openBtn.addEventListener("click", openCurtain);
     if (replayBtn) replayBtn.addEventListener("click", closeCurtain);
 
-    // Pause physics loop automatically when hero scrolls completely off screen
+    // Pause physics loop automatically when hero scrolls off screen or parted curtains have settled
     const visObserver = new IntersectionObserver(
       (entries) => {
         heroVisible = entries[0].isIntersecting;
-        if (heroVisible) startLoop();
+        if (heroVisible && (!isParted || openProgress < 0.998 || settledFrames <= 42)) {
+          startLoop();
+        }
       },
       { threshold: 0.01 }
     );
