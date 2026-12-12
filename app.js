@@ -33,8 +33,9 @@
   }
 
   resetScrollToTopInstant();
-  window.addEventListener("pageshow", () => {
-    if (document.body && document.body.classList.contains("curtain-locked")) {
+  window.addEventListener("beforeunload", resetScrollToTopInstant);
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted || (document.body && document.body.classList.contains("curtain-locked"))) {
       resetScrollToTopInstant();
     }
   });
@@ -337,7 +338,15 @@
 
     $$("[data-bind]").forEach((el) => {
       const key = el.getAttribute("data-bind");
-      if (map[key] !== undefined) el.textContent = map[key];
+      if (map[key] === undefined) return;
+      if (key === "monogram") {
+        const parts = String(map[key]).split(/\s*[&♥]\s*/);
+        if (parts.length === 2) {
+          el.innerHTML = `${parts[0]} <span class="monogram-heart" aria-hidden="true">&#9829;&#xFE0E;</span> ${parts[1]}`;
+          return;
+        }
+      }
+      el.textContent = map[key];
     });
 
     const photo = $("#moment-photo");
@@ -403,6 +412,9 @@
               h.embedUrl
                 ? `<div class="hotel-map-wrap">
                     <iframe class="hotel-map" src="${h.embedUrl}" title="${h.name} map" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+                    <button type="button" class="hotel-map-shield" aria-label="Tap to interact with ${h.name} map">
+                      <span>Tap map to pan</span>
+                    </button>
                   </div>`
                 : ""
             }
@@ -410,6 +422,12 @@
           </article>`
         )
         .join("");
+
+      $$(".hotel-map-shield", hl).forEach((btn) => {
+        btn.addEventListener("click", () => {
+          btn.closest(".hotel-map-wrap")?.classList.add("is-active");
+        });
+      });
     }
 
     const fl = $("#faq-list");
@@ -1086,10 +1104,15 @@
       isParted = true;
       targetProgress = 1;
       if (ui) ui.classList.add("ui-inactive");
+      document.documentElement.classList.remove("curtain-locked");
+      document.body.classList.remove("curtain-closing", "curtain-locked");
       SoundFX.playCurtainOpenChord();
       SoundFX.playBgMusic();
       navigator.vibrate?.(12);
       startLoop();
+      setTimeout(() => {
+        if (isParted) stage.classList.add("is-parted");
+      }, 380);
     }
 
     function closeCurtain() {
@@ -1103,7 +1126,6 @@
         targetProgress = 0;
         wheelAccum = 0;
         stage.classList.remove("is-parted");
-        document.documentElement.classList.add("curtain-locked");
         document.body.classList.add("curtain-closing", "curtain-locked");
         SoundFX.playCurtainCloseChord();
         startLoop();
@@ -1172,7 +1194,7 @@
       if (!isDragging) return;
       isDragging = false;
       ptr.active = false;
-      if (openProgress > 0.3 || targetProgress > 0.34 || (dragFlickSpeed > 0.38 && targetProgress > 0.12)) {
+      if (openProgress > 0.22 || targetProgress > 0.24 || (dragFlickSpeed > 0.26 && targetProgress > 0.08)) {
         openVelocity = Math.max(openVelocity, clamp(dragFlickSpeed * 1.4, 0, 2.2));
         openCurtain();
       } else {
@@ -1558,16 +1580,14 @@
   }
 
   /* =========================================================================
-     7. Botanical-Lined 3D Wax-Seal Gift Envelope & Copy IBAN
+     7. Botanical-Lined 3D Wax-Seal Gift Envelope
      ========================================================================= */
   function initGiftEnvelope() {
     const env = $("#gift-envelope");
     const prompt = $("#envelope-prompt");
-    const copyBtn = $("#copy-iban-btn");
     if (!env) return;
 
-    function toggleEnv(e) {
-      if (e && e.target.closest("#copy-iban-btn")) return;
+    function toggleEnv() {
       const isOpen = env.classList.toggle("is-open");
       env.setAttribute("aria-expanded", String(isOpen));
       SoundFX.playSoftPop();
@@ -1581,20 +1601,9 @@
     env.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
-        toggleEnv(e);
+        toggleEnv();
       }
     });
-
-    if (copyBtn) {
-      copyBtn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        const summary = `${CFG.couple.partnerOne} & ${CFG.couple.partnerTwo} Valima · ${CFG.date.displayDay}, ${CFG.date.displayDate} (${CFG.date.displayTime}) · Cutchi Memon Jamath Khana, ${CFG.date.city}`;
-        navigator.clipboard
-          ?.writeText(summary)
-          .then(() => showToast("Venue & time copied to clipboard"))
-          .catch(() => showToast(summary));
-      });
-    }
   }
 
   /* =========================================================================

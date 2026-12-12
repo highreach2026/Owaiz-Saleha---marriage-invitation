@@ -10,7 +10,7 @@ window.INVITATION_CONFIG = {
     partnerOne: "Owaiz",
     partnerTwo: "Saleha",
     brideLineage: "D/O of Tahera and Late Mohammed Obaid Patel",
-    monogram: "O & S"
+    monogram: "O ♥ S"
   },
 
   date: {
