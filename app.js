@@ -93,6 +93,26 @@
       });
     }
 
+    function playCurtainCloseChord() {
+      const ac = ensure();
+      if (!ac) return;
+      const notes = [1174.66, 987.77, 783.99, 659.25, 523.25];
+      notes.forEach((freq, idx) => {
+        const t = ac.currentTime + idx * 0.07;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(0.017, t + 0.035);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.78);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(t);
+        osc.stop(t + 0.82);
+      });
+    }
+
     function playSoftPop() {
       const ac = ensure();
       if (!ac) return;
@@ -128,7 +148,7 @@
       });
     }
 
-    return { playPearlClink, playCurtainOpenChord, playSoftPop };
+    return { playPearlClink, playCurtainOpenChord, playCurtainCloseChord, playSoftPop };
   })();
 
   /* =========================================================================
@@ -352,25 +372,67 @@
     const ctx = canvas.getContext("2d");
     const BACK_COUNT = 16;
     const FRONT_COUNT = 22;
-    const NODES = 17;
-    const TIE_NODE = 9; // ~53% down, aligns with the silk bows
+    const NODES = 19;
+    const U_TIE = 0.52; // Aligns vertically with the silk tie-back bows (top: 52%)
 
     let width = 0;
     let height = 0;
     let dpr = Math.min(window.devicePixelRatio || 1, 2);
     let sprites = {};
     let strands = [];
+    const mids = Array.from({ length: NODES - 1 }, () => ({ x: 0, y: 0 }));
+    const targetPts = Array.from({ length: NODES }, () => ({ x: 0, y: 0 }));
 
-    // State
+    // Spring-driven state for silky-smooth folding & unfolding
     let openProgress = 0;
+    let openVelocity = 0;
     let targetProgress = 0;
     let isParted = false;
     let isDragging = false;
     let dragStartX = 0;
     let dragStartProgress = 0;
+    let lastDragX = 0;
+    let lastDragTime = 0;
+    let dragFlickSpeed = 0;
     let ptr = { x: -999, y: -999, vx: 0, vy: 0, active: false };
     let heroVisible = true;
     let rafId = null;
+    let lastFrameMs = 0;
+
+    function clamp(v, min, max) {
+      return v < min ? min : v > max ? max : v;
+    }
+
+    function smoothstep(x) {
+      const t = clamp(x, 0, 1);
+      return t * t * (3 - 2 * t);
+    }
+
+    function smootherstep(x) {
+      const t = clamp(x, 0, 1);
+      return t * t * t * (t * (t * 6 - 15) + 10);
+    }
+
+    // Per-strand staggered pleat wave: center leads when folding open, outer pleats unfurl wave-by-wave when closing
+    function getStrandProgress(s, prog) {
+      const maxDelay = 0.34;
+      const delay = s.centerDist * 0.29 + (s.isBack ? 0.05 : 0);
+      const raw = (prog - delay) / (1 - maxDelay);
+      return smootherstep(raw);
+    }
+
+    // Exact arc-length target curve at strand progress sp (0 = hanging straight, 1 = gathered in silk bow)
+    function computeTargetCurve(s, sp, out) {
+      const topX = s.closedTopX + (s.openTopX - s.closedTopX) * sp;
+      out[0].x = topX;
+      out[0].y = -4;
+      const halfPi = Math.PI * 0.5;
+      for (let i = 1; i < NODES; i++) {
+        const theta = halfPi + (s.openAngles[i] - halfPi) * sp;
+        out[i].x = out[i - 1].x + Math.cos(theta) * s.segLen;
+        out[i].y = out[i - 1].y + Math.sin(theta) * s.segLen;
+      }
+    }
 
     function buildSprites() {
       sprites = {
@@ -384,7 +446,8 @@
 
     function buildStrands() {
       strands = [];
-      const segLen = (height * 1.03) / (NODES - 1);
+      const totalLen = height * 1.035;
+      const segLen = totalLen / (NODES - 1);
 
       function addLayer(count, isBack) {
         for (let i = 0; i < count; i++) {
@@ -392,11 +455,36 @@
           const rankOnSide = side < 0 ? i : count - 1 - i;
           const frac = (i + (isBack ? 0.25 : 0.5)) / count;
           const baseX = frac * width;
+          const centerDist = Math.min(1, Math.abs(frac - 0.5) * 2);
 
-          const nodes = [];
-          for (let n = 0; n < NODES; n++) {
-            const y = n * segLen;
-            nodes.push({ x: baseX, y, oldX: baseX, oldY: y });
+          // Layered gather coordinates behind left/right silk ribbon bows
+          const tieX =
+            side < 0
+              ? 13 + rankOnSide * (isBack ? 2.15 : 1.75)
+              : width - 13 - rankOnSide * (isBack ? 2.15 : 1.75);
+
+          // Top curtain rings glide along pelmet with soft accordion pleat spacing
+          const openTopX = baseX + (tieX - baseX) * 0.64;
+
+          // Precompute exact arc-length open drape segment angles (C1-smooth across the bow)
+          const openAngles = new Float32Array(NODES);
+          let prevOpenX = openTopX;
+          for (let n = 1; n < NODES; n++) {
+            const u = n / (NODES - 1);
+            let desiredX;
+            if (u <= U_TIE) {
+              const t = u / U_TIE;
+              const swoop = Math.sin(t * Math.PI * 0.5); // Vertical tangent at bow (t = 1)
+              desiredX = openTopX + (tieX - openTopX) * swoop;
+            } else {
+              const t2 = (u - U_TIE) / (1 - U_TIE);
+              const flare = (1 - Math.cos(t2 * Math.PI)) * 0.5; // Smooth tassel skirt flare below bow
+              desiredX = tieX - side * (5 + rankOnSide * 0.92) * flare;
+            }
+            const dx = clamp(desiredX - prevOpenX, -segLen * 0.86, segLen * 0.86);
+            const dy = Math.sqrt(Math.max(0.001, segLen * segLen - dx * dx));
+            openAngles[n] = Math.atan2(dy, dx);
+            prevOpenX += dx;
           }
 
           let spriteKey = "frontMed";
@@ -410,18 +498,36 @@
             radius = mod === 0 ? 5.3 : mod === 1 ? 6.0 : 6.7;
           }
 
-          strands.push({
+          const pearlCount = Math.max(18, Math.round(totalLen / (radius * 2.26)));
+
+          const strand = {
             isBack,
             side,
             rankOnSide,
             baseFrac: frac,
+            centerDist,
+            closedTopX: baseX,
+            openTopX,
+            openAngles,
             segLen,
-            nodes,
+            pearlCount,
+            nodes: [],
             spriteKey,
             radius,
             phase: Math.random() * Math.PI * 2,
-            windSpeed: 0.8 + Math.random() * 0.65
-          });
+            windSpeed: 0.75 + Math.random() * 0.55
+          };
+
+          // Initialize node positions directly on current fold state (prevents resize snap)
+          const sp = getStrandProgress(strand, openProgress);
+          computeTargetCurve(strand, sp, targetPts);
+          for (let n = 0; n < NODES; n++) {
+            const tx = targetPts[n].x;
+            const ty = targetPts[n].y;
+            strand.nodes.push({ x: tx, y: ty, oldX: tx, oldY: ty });
+          }
+
+          strands.push(strand);
         }
       }
 
@@ -444,84 +550,112 @@
       buildStrands();
     }
 
-    function stepPhysics(t) {
-      // Smooth spring for overall curtain openProgress
-      openProgress += (targetProgress - openProgress) * 0.085;
+    function stepPhysics(t, dt) {
+      // Unhurried critically-damped spring (~1.8s fold / ~2.0s unfold) for luxurious silk motion with zero jerk
+      const stiffness = isDragging ? 92 : isParted ? 7.8 : 6.6;
+      const springDamp = isDragging ? 20.0 : isParted ? 5.65 : 5.2;
+      const subSteps = 2;
+      const subDt = dt / subSteps;
+      for (let step = 0; step < subSteps; step++) {
+        const accel = (targetProgress - openProgress) * stiffness - openVelocity * springDamp;
+        openVelocity += accel * subDt;
+        openProgress += openVelocity * subDt;
+      }
+      if (Math.abs(targetProgress - openProgress) < 0.0004 && Math.abs(openVelocity) < 0.0008) {
+        openProgress = targetProgress;
+        openVelocity = 0;
+      }
+      openProgress = clamp(openProgress, 0, 1);
 
-      const tieY = height * 0.52;
-      const gravity = 0.44;
-      const damping = 0.968;
-      const pushRadius = 74;
+      // Synchronize stage pass-through & hero typography reveal smoothly with actual drape gap
+      if (isParted) {
+        if (openProgress > 0.36) {
+          if (!stage.classList.contains("is-parted")) stage.classList.add("is-parted");
+          if (document.body.classList.contains("curtain-locked")) {
+            document.body.classList.remove("curtain-closing", "curtain-locked");
+          }
+        }
+      } else {
+        if (openProgress < 0.18 && ui) {
+          ui.classList.remove("ui-inactive");
+        }
+        if (openProgress < 0.05 && !isDragging && document.body.classList.contains("curtain-closing")) {
+          document.body.classList.remove("curtain-closing");
+        }
+      }
+
+      const dtNorm = clamp(dt * 60, 0.5, 1.65);
+      const motionBoost = Math.min(1, Math.abs(openVelocity) * 1.5);
+      const gravity = 0.4 * dtNorm;
+      const verletDamping = Math.pow(0.942, dtNorm);
+      const pushRadius = 76;
 
       for (const s of strands) {
         const nodes = s.nodes;
-        const baseX = s.baseFrac * width;
+        const sp = getStrandProgress(s, openProgress);
+        computeTargetCurve(s, sp, targetPts);
 
-        // Edge cinch position behind left/right silk bows
-        const edgeX =
-          s.side < 0
-            ? 12 + s.rankOnSide * (s.isBack ? 2.1 : 1.7)
-            : width - 12 - s.rankOnSide * (s.isBack ? 2.1 : 1.7);
+        // Pin top curtain hook
+        nodes[0].x = targetPts[0].x;
+        nodes[0].y = targetPts[0].y;
+        nodes[0].oldX = targetPts[0].x;
+        nodes[0].oldY = targetPts[0].y;
 
-        // Top anchor drifts gently outward when tied back
-        const topX = baseX + (edgeX - baseX) * openProgress * 0.34;
-        nodes[0].x = topX;
-        nodes[0].y = -4;
-        nodes[0].oldX = topX;
-        nodes[0].oldY = -4;
+        // Force-guided Verlet integration: supple pendulum sway when hanging, silky arc guidance when folding/unfolding
+        const baseGuide = 0.01 + sp * 0.068 + motionBoost * 0.034;
 
-        // Verlet integration on free nodes
         for (let i = 1; i < NODES; i++) {
           const p = nodes[i];
-          const vx = (p.x - p.oldX) * damping;
-          const vy = (p.y - p.oldY) * damping;
+          const u = i / (NODES - 1);
+          const vx = (p.x - p.oldX) * verletDamping;
+          const vy = (p.y - p.oldY) * verletDamping;
           p.oldX = p.x;
           p.oldY = p.y;
 
+          // Subtle organic silk breeze (gentler near top hook, livelier toward hem)
           const breeze =
-            Math.sin(t * s.windSpeed + s.phase + i * 0.32) *
-            (isParted ? 0.045 : 0.075);
+            Math.sin(t * s.windSpeed + s.phase + i * 0.28) *
+            (isParted ? 0.036 : 0.062) *
+            (0.35 + u * 0.85) *
+            dtNorm;
 
-          p.x += vx + breeze;
-          p.y += vy + gravity;
+          // Flowing air-resistance billow: free lower hem trails gracefully behind the cinched waist in motion
+          const airBillow =
+            -s.side * openVelocity * (0.2 + u * u * 1.55) * 0.46 * dtNorm;
 
-          // Finger / cursor brushing interaction
+          // Extra waist cohesion around the silk ribbon bow when gathered, looser cascade at hem
+          const waistBell = Math.exp(-Math.pow((u - U_TIE) / 0.2, 2));
+          const kSpring = (baseGuide + sp * waistBell * 0.055) * dtNorm;
+          const kVelDamp = (0.16 + motionBoost * 0.1) * dtNorm;
+
+          const ax = (targetPts[i].x - p.x) * kSpring - vx * kVelDamp;
+          const ay = (targetPts[i].y - p.y) * (kSpring * 0.82) - vy * (kVelDamp * 0.75);
+
+          p.x += vx + ax + breeze + airBillow;
+          p.y += vy + gravity * (1 - sp * 0.55) + ay;
+
+          // Tactile finger / cursor brushing interaction
           if (ptr.active && !isParted) {
             const dx = p.x - ptr.x;
             const dy = p.y - ptr.y;
             const distSq = dx * dx + dy * dy;
             if (distSq < pushRadius * pushRadius && distSq > 1) {
               const dist = Math.sqrt(distSq);
-              const factor = (1 - dist / pushRadius);
-              p.x += (dx / dist) * factor * 3.8 + ptr.vx * factor * 0.28;
-              p.y += (dy / dist) * factor * 1.2;
-              if (Math.abs(ptr.vx) > 4.5 && i === 8) {
-                SoundFX.playPearlClink(Math.min(1, Math.abs(ptr.vx) / 22));
+              const factor = 1 - dist / pushRadius;
+              const smoothF = factor * factor;
+              p.x += ((dx / dist) * 2.6 + ptr.vx * 0.22) * smoothF;
+              p.y += (dy / dist) * 0.85 * smoothF;
+              if (Math.abs(ptr.vx) > 5 && i === 9) {
+                SoundFX.playPearlClink(Math.min(1, Math.abs(ptr.vx) / 24));
               }
-            }
-          }
-
-          // Silk bow tie-back attraction around TIE_NODE when parting / parted
-          if (openProgress > 0.015) {
-            const distFromTie = Math.abs(i - TIE_NODE);
-            if (distFromTie <= 3) {
-              const weight = (1 - distFromTie / 4) * openProgress;
-              const targetTieX = edgeX + (i > TIE_NODE ? -s.side * (i - TIE_NODE) * 3.5 : 0);
-              const targetTieY = tieY + (i - TIE_NODE) * s.segLen * 0.88;
-              p.x += (targetTieX - p.x) * (0.28 * weight);
-              p.y += (targetTieY - p.y) * (0.12 * weight);
-            } else if (i > TIE_NODE) {
-              // Below bow: gentle cascade inward/outward with gravity
-              const lowerX = edgeX + s.side * -1 * (i - TIE_NODE) * 1.4;
-              p.x += (lowerX - p.x) * (0.045 * openProgress);
             }
           }
         }
 
-        // Distance constraint solver (3 iterations)
-        for (let iter = 0; iter < 3; iter++) {
-          nodes[0].x = topX;
-          nodes[0].y = -4;
+        // Inextensible silk-thread constraint solver (6 iterations for smooth, kink-free curvature)
+        for (let iter = 0; iter < 6; iter++) {
+          nodes[0].x = targetPts[0].x;
+          nodes[0].y = targetPts[0].y;
           for (let i = 0; i < NODES - 1; i++) {
             const a = nodes[i];
             const b = nodes[i + 1];
@@ -543,82 +677,208 @@
       }
     }
 
+    // Curved, visibly 3D-pleated sheer ivory-champagne silk organza drape panel behind each side's pearls
+    function drawSilkDrapePanel(side, tieY, easedProg, t) {
+      const wallX = side < 0 ? 0 : width;
+      const closedInner = width * 0.5 - side * 26;
+      const openTop = side < 0 ? Math.max(52, width * 0.18) : Math.min(width - 52, width * 0.82);
+      const openWaist = side < 0 ? 28 : width - 28;
+      const openBot = side < 0 ? 46 : width - 46;
+
+      // Subtle breeze + dynamic air-billow lag on the lower skirt while folding or unfolding
+      const sway = Math.sin(t * 1.25 + (side < 0 ? 0 : 1.4)) * (1.4 + easedProg * 2.2);
+      const billowPx = clamp(-side * openVelocity * 28, -32, 32);
+
+      const topX = closedInner + (openTop - closedInner) * easedProg;
+      const waistX = closedInner + (openWaist - closedInner) * easedProg + sway * 0.5 + billowPx * 0.28;
+      const botX = closedInner + (openBot - closedInner) * easedProg + sway + billowPx;
+
+      const cp1x = topX + billowPx * 0.15;
+      const cp1y = tieY * 0.44;
+      const cp2x = waistX - side * 6 * easedProg;
+      const cp2y = tieY * 0.78;
+      const cp3x = waistX + side * 3 * easedProg + billowPx * 0.45;
+      const cp3y = tieY + (height - tieY) * 0.3;
+      const cp4x = botX;
+      const cp4y = tieY + (height - tieY) * 0.72;
+
+      const panelAlpha = 0.96 - easedProg * 0.48;
+      const innerSpan =
+        side < 0
+          ? Math.max(topX, waistX, botX, 18)
+          : Math.min(topX, waistX, botX, width - 18);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(wallX, 0);
+      ctx.lineTo(topX, 0);
+      ctx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, waistX, tieY);
+      ctx.bezierCurveTo(cp3x, cp3y, cp4x, cp4y, botX, height);
+      ctx.lineTo(wallX, height);
+      ctx.closePath();
+
+      // Luminous sheer organza base fill with fully feathered zero-alpha outer edge (zero hard seam)
+      const baseGrad = ctx.createLinearGradient(wallX, 0, innerSpan, 0);
+      baseGrad.addColorStop(0, `rgba(236, 229, 213, ${0.98 * panelAlpha})`);
+      baseGrad.addColorStop(0.74, `rgba(246, 241, 231, ${0.93 * panelAlpha})`);
+      baseGrad.addColorStop(0.9, `rgba(249, 245, 237, ${0.72 * panelAlpha})`);
+      baseGrad.addColorStop(0.97, `rgba(251, 248, 242, ${0.25 * panelAlpha})`);
+      baseGrad.addColorStop(1, "rgba(252, 249, 243, 0)");
+      ctx.fillStyle = baseGrad;
+      ctx.fill();
+
+      // Sculpted 3D accordion vertical silk pleats that visibly gather when folding & smooth out when unfolding
+      ctx.clip();
+      const PLEATS = 6;
+      const avgW = (Math.abs(topX - wallX) + Math.abs(waistX - wallX)) * 0.5;
+      const ribbonW = Math.max(5.5, (avgW / PLEATS) * 0.54);
+      const valleyAlpha = (0.13 + easedProg * 0.16) * panelAlpha;
+      const crestAlpha = (0.46 + easedProg * 0.38) * panelAlpha;
+      ctx.lineCap = "round";
+
+      for (let p = 0; p < PLEATS; p++) {
+        const f = (p + 0.42) / (PLEATS + 0.42);
+        const fWaist = Math.pow(f, 1.12); // Pleats cinch tighter together right at the silk bow waist
+        const pleatWave = Math.sin(t * 1.4 + p * 0.9) * (0.8 + easedProg * 1.1);
+        const pTop = wallX + (topX - wallX) * f;
+        const pWaist = wallX + (waistX - wallX) * fWaist + pleatWave * 0.4;
+        const pBot = wallX + (botX - wallX) * f + pleatWave;
+
+        // 3D champagne-sand silk fold valley shadow
+        ctx.beginPath();
+        ctx.moveTo(pTop, 0);
+        ctx.bezierCurveTo(pTop, cp1y, pWaist, cp2y, pWaist, tieY);
+        ctx.bezierCurveTo(pWaist, cp3y, pBot, cp4y, pBot, height);
+        ctx.strokeStyle = `rgba(176, 156, 114, ${valleyAlpha.toFixed(3)})`;
+        ctx.lineWidth = ribbonW;
+        ctx.stroke();
+
+        // Adjacent luminous pearl-silk fold crest highlight
+        const hShift = -side * ribbonW * 0.46;
+        ctx.beginPath();
+        ctx.moveTo(pTop + hShift, 0);
+        ctx.bezierCurveTo(pTop + hShift, cp1y, pWaist + hShift, cp2y, pWaist + hShift, tieY);
+        ctx.bezierCurveTo(pWaist + hShift, cp3y, pBot + hShift, cp4y, pBot + hShift, height);
+        ctx.strokeStyle = `rgba(255, 253, 249, ${crestAlpha.toFixed(3)})`;
+        ctx.lineWidth = ribbonW * 0.76;
+        ctx.stroke();
+      }
+
+      // Soft radial pinch shadow where the silk ribbon bow cinches the gathered pleats
+      if (easedProg > 0.02) {
+        const cinchX = wallX + (waistX - wallX) * 0.55;
+        const cinchR = Math.max(26, Math.abs(waistX - wallX) * 1.15);
+        const cg = ctx.createRadialGradient(cinchX, tieY, 2, cinchX, tieY, cinchR);
+        cg.addColorStop(0, `rgba(156, 134, 90, ${(0.22 * easedProg * panelAlpha).toFixed(3)})`);
+        cg.addColorStop(1, "rgba(156, 134, 90, 0)");
+        ctx.fillStyle = cg;
+        ctx.fillRect(0, tieY - cinchR, width, cinchR * 2);
+      }
+
+      // Delicate curved silk-hem piping tucked inside the feathered organza margin
+      const hemF = 0.9;
+      const hTop = wallX + (topX - wallX) * hemF;
+      const hWaist = wallX + (waistX - wallX) * hemF;
+      const hBot = wallX + (botX - wallX) * hemF;
+      ctx.beginPath();
+      ctx.moveTo(hTop, 0);
+      ctx.bezierCurveTo(hTop, cp1y, hWaist - side * 3 * easedProg, cp2y, hWaist, tieY);
+      ctx.bezierCurveTo(hWaist + side * 1.5 * easedProg, cp3y, hBot, cp4y, hBot, height);
+      ctx.strokeStyle = `rgba(255, 252, 244, ${(0.58 * panelAlpha).toFixed(3)})`;
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(179, 154, 98, ${(0.28 * panelAlpha).toFixed(3)})`;
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
     function drawCurtain(t) {
       ctx.clearRect(0, 0, width, height);
 
-      // Sheer ivory silk backing veil that parts directly with the pearl curtains
-      const veilOpacity = Math.max(0, 1 - openProgress * 1.25);
-      if (veilOpacity > 0.01) {
-        const splitGap = Math.pow(openProgress, 0.85) * width * 0.58;
-        const leftEdge = Math.max(0, width * 0.5 - splitGap);
-        const rightEdge = Math.min(width, width * 0.5 + splitGap);
+      const tieY = height * U_TIE;
+      const easedProg = smoothstep(openProgress);
 
-        if (leftEdge > 2) {
-          const gL = ctx.createLinearGradient(0, 0, leftEdge, 0);
-          gL.addColorStop(0, `rgba(243, 238, 227, ${0.93 * veilOpacity})`);
-          gL.addColorStop(0.82, `rgba(246, 241, 231, ${0.84 * veilOpacity})`);
-          gL.addColorStop(1, `rgba(246, 241, 231, ${0.42 * veilOpacity})`);
-          ctx.fillStyle = gL;
-          ctx.fillRect(0, 0, leftEdge + 10, height);
-        }
-        if (rightEdge < width - 2) {
-          const gR = ctx.createLinearGradient(rightEdge, 0, width, 0);
-          gR.addColorStop(0, `rgba(246, 241, 231, ${0.42 * veilOpacity})`);
-          gR.addColorStop(0.18, `rgba(246, 241, 231, ${0.84 * veilOpacity})`);
-          gR.addColorStop(1, `rgba(243, 238, 227, ${0.93 * veilOpacity})`);
-          ctx.fillStyle = gR;
-          ctx.fillRect(rightEdge - 10, 0, width - rightEdge + 10, height);
-        }
-      }
+      // Curved pleated sheer ivory silk panels behind the pearl strands
+      drawSilkDrapePanel(-1, tieY, easedProg, t);
+      drawSilkDrapePanel(1, tieY, easedProg, t);
+
+      const spanSections = NODES - 1;
 
       // Draw strands (back layer first, then foreground)
       for (const s of strands) {
         const nodes = s.nodes;
         const sprite = sprites[s.spriteKey];
 
-        // Fine antique-gold silk thread connecting nodes
+        // Compute quadratic B-spline midpoints (shared by thread & pearl spline evaluation)
+        for (let i = 0; i < spanSections; i++) {
+          mids[i].x = (nodes[i].x + nodes[i + 1].x) * 0.5;
+          mids[i].y = (nodes[i].y + nodes[i + 1].y) * 0.5;
+        }
+
+        // Fine antique-gold silk thread connecting nodes along smooth quadratic spline
         ctx.beginPath();
         ctx.moveTo(nodes[0].x, nodes[0].y);
-        for (let i = 1; i < NODES - 1; i++) {
-          const xc = (nodes[i].x + nodes[i + 1].x) * 0.5;
-          const yc = (nodes[i].y + nodes[i + 1].y) * 0.5;
-          ctx.quadraticCurveTo(nodes[i].x, nodes[i].y, xc, yc);
+        ctx.lineTo(mids[0].x, mids[0].y);
+        for (let i = 1; i < spanSections; i++) {
+          ctx.quadraticCurveTo(nodes[i].x, nodes[i].y, mids[i].x, mids[i].y);
         }
         ctx.lineTo(nodes[NODES - 1].x, nodes[NODES - 1].y);
         ctx.strokeStyle = s.isBack
           ? "rgba(179, 154, 98, 0.36)"
-          : "rgba(179, 154, 98, 0.6)";
+          : "rgba(179, 154, 98, 0.62)";
         ctx.lineWidth = s.isBack ? 0.8 : 1.05;
         ctx.stroke();
 
-        // Blit pearls along each segment
-        const stepPx = s.radius * 2.28;
+        // Blit constant-count pearls directly along the curved quadratic B-spline (zero pop-in or kinks)
         ctx.globalAlpha = s.isBack ? 0.86 : 1;
+        const pCount = s.pearlCount;
+        const diam = sprite.half * 2;
 
-        for (let i = 0; i < NODES - 1; i++) {
-          const a = nodes[i];
-          const b = nodes[i + 1];
-          const segDist = Math.hypot(b.x - a.x, b.y - a.y);
-          const count = Math.max(1, Math.round(segDist / stepPx));
-          for (let k = 0; k < count; k++) {
-            const u = k / count;
-            const px = a.x + (b.x - a.x) * u;
-            const py = a.y + (b.y - a.y) * u;
-            ctx.drawImage(
-              sprite.canvas,
-              px - sprite.half,
-              py - sprite.half,
-              sprite.half * 2,
-              sprite.half * 2
-            );
+        for (let k = 0; k < pCount; k++) {
+          const pos = ((k + 0.35) / pCount) * spanSections;
+          let px, py;
+          if (pos <= 0.5) {
+            const u = pos * 2;
+            px = nodes[0].x + (mids[0].x - nodes[0].x) * u;
+            py = nodes[0].y + (mids[0].y - nodes[0].y) * u;
+          } else if (pos >= spanSections - 0.5) {
+            const u = (pos - (spanSections - 0.5)) * 2;
+            const lastMid = mids[spanSections - 1];
+            const tip = nodes[NODES - 1];
+            px = lastMid.x + (tip.x - lastMid.x) * u;
+            py = lastMid.y + (tip.y - lastMid.y) * u;
+          } else {
+            const shifted = pos - 0.5;
+            const mIdx = Math.min(spanSections - 1, Math.floor(shifted) + 1);
+            const u = shifted - (mIdx - 1);
+            const inv = 1 - u;
+            const a = mids[mIdx - 1];
+            const c = nodes[mIdx];
+            const b = mids[mIdx];
+            px = inv * inv * a.x + 2 * inv * u * c.x + u * u * b.x;
+            py = inv * inv * a.y + 2 * inv * u * c.y + u * u * b.y;
           }
+
+          ctx.drawImage(
+            sprite.canvas,
+            px - sprite.half,
+            py - sprite.half,
+            diam,
+            diam
+          );
         }
 
-        // Elegant teardrop pearl finial at the end of foreground strands
+        // Elegant swinging teardrop pearl finial at the tip of foreground strands
         if (!s.isBack) {
           const tip = nodes[NODES - 1];
+          const prev = mids[spanSections - 1];
+          const tipAngle = Math.atan2(tip.y - prev.y, tip.x - prev.x) - Math.PI * 0.5;
           ctx.save();
-          ctx.translate(tip.x, tip.y + 4);
+          ctx.translate(tip.x, tip.y);
+          ctx.rotate(tipAngle);
+          ctx.translate(0, 4);
           ctx.beginPath();
           ctx.ellipse(0, 0, s.radius * 0.72, s.radius * 1.28, 0, 0, Math.PI * 2);
           const tg = ctx.createRadialGradient(-2, -3, 1, 0, 0, s.radius * 1.3);
@@ -632,81 +892,89 @@
       }
       ctx.globalAlpha = 1;
 
-      // Sculpted Silk Bows scale & cinch smoothly into place
+      // Sculpted Silk Bows scale & cinch smoothly with eased drape progress
       if (bowLeft && bowRight) {
-        const bowScale = 0.82 + openProgress * 0.24;
-        const bowIn = openProgress * 18;
-        const bowAlpha = 0.42 + openProgress * 0.58;
-        const microSway = Math.sin(t * 1.4) * (isParted ? 1.8 : 0.6);
-        bowLeft.style.opacity = String(bowAlpha);
-        bowRight.style.opacity = String(bowAlpha);
-        bowLeft.style.transform = `translate(${bowIn}px, -50%) scale(${bowScale}) rotate(${microSway}deg)`;
-        bowRight.style.transform = `translate(${-bowIn}px, -50%) scale(${bowScale}) rotate(${-microSway}deg)`;
+        const bowScale = 0.82 + easedProg * 0.24;
+        const bowIn = easedProg * 19;
+        const bowAlpha = 0.4 + easedProg * 0.6;
+        const microSway = Math.sin(t * 1.35) * (0.5 + easedProg * 1.3);
+        bowLeft.style.opacity = bowAlpha.toFixed(3);
+        bowRight.style.opacity = bowAlpha.toFixed(3);
+        bowLeft.style.transform = `translate3d(${bowIn.toFixed(2)}px, -50%, 0) scale(${bowScale.toFixed(3)}) rotate(${microSway.toFixed(2)}deg)`;
+        bowRight.style.transform = `translate3d(${(-bowIn).toFixed(2)}px, -50%, 0) scale(${bowScale.toFixed(3)}) rotate(${(-microSway).toFixed(2)}deg)`;
       }
 
-      if (ui && !isParted) {
-        const uiAlpha = Math.max(0, 1 - openProgress * 2.4);
-        ui.style.opacity = String(uiAlpha);
-        ui.style.transform = `scale(${1 - openProgress * 0.05})`;
+      // Smoothly dissolve center crest when folding open & condense gently when unfolding closed
+      if (ui) {
+        const uiVis = smoothstep((0.36 - openProgress) / 0.36);
+        ui.style.opacity = uiVis.toFixed(3);
+        ui.style.transform = `translate3d(0, ${((1 - uiVis) * -8).toFixed(2)}px, 0) scale(${(0.96 + uiVis * 0.04).toFixed(3)})`;
       }
     }
 
     function loop(now) {
-      if (!heroVisible && isParted) {
+      if (!heroVisible && isParted && openProgress > 0.998) {
         rafId = null;
+        lastFrameMs = 0;
         return;
       }
+      const dt = lastFrameMs ? Math.min(0.05, Math.max(0.004, (now - lastFrameMs) * 0.001)) : 1 / 60;
+      lastFrameMs = now;
       const t = now * 0.001;
-      stepPhysics(t);
+      stepPhysics(t, dt);
       drawCurtain(t);
       rafId = requestAnimationFrame(loop);
     }
 
     function startLoop() {
-      if (!rafId) rafId = requestAnimationFrame(loop);
+      if (!rafId) {
+        lastFrameMs = 0;
+        rafId = requestAnimationFrame(loop);
+      }
     }
 
     function openCurtain() {
-      if (isParted) return;
+      if (isParted && targetProgress === 1) return;
       isParted = true;
       targetProgress = 1;
+      if (ui) ui.classList.add("ui-inactive");
       SoundFX.playCurtainOpenChord();
       navigator.vibrate?.(12);
-      setTimeout(() => {
-        stage.classList.add("is-parted");
-        document.body.classList.remove("curtain-locked");
-      }, 360);
+      startLoop();
     }
 
     function closeCurtain() {
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      const needsScroll = window.scrollY > 36;
+      if (window.scrollY > 2) {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
       setTimeout(() => {
         isParted = false;
         targetProgress = 0;
         stage.classList.remove("is-parted");
-        document.body.classList.add("curtain-locked");
-        if (ui) {
-          ui.style.opacity = "1";
-          ui.style.transform = "scale(1)";
-        }
-        SoundFX.playPearlClink(0.8);
+        document.body.classList.add("curtain-closing", "curtain-locked");
+        SoundFX.playCurtainCloseChord();
         startLoop();
-      }, window.scrollY > 40 ? 350 : 0);
+      }, needsScroll ? 320 : 0);
     }
 
-    // Pointer / Touch gestures
+    // Pointer / Touch gestures — smooth continuous 1:1 fold/unfold tracking + flick momentum
     stage.addEventListener("pointerdown", (e) => {
       if (isParted || e.target.closest("button")) return;
       const rect = stage.getBoundingClientRect();
       isDragging = true;
       dragStartX = e.clientX;
-      dragStartProgress = targetProgress;
+      lastDragX = e.clientX;
+      lastDragTime = performance.now();
+      dragFlickSpeed = 0;
+      dragStartProgress = openProgress;
       ptr = { x: e.clientX - rect.left, y: e.clientY - rect.top, vx: 0, vy: 0, active: true };
-      SoundFX.playPearlClink(0.5);
+      SoundFX.playPearlClink(0.45);
+      startLoop();
     });
 
     window.addEventListener("pointermove", (e) => {
-      if (isParted) return;
+      if (isParted && !isDragging) return;
       const rect = stage.getBoundingClientRect();
       const nx = e.clientX - rect.left;
       const ny = e.clientY - rect.top;
@@ -717,19 +985,24 @@
       ptr.active = nx >= 0 && nx <= width && ny >= 0 && ny <= height;
 
       if (!isDragging) return;
-      const delta = Math.abs(e.clientX - dragStartX);
-      const next = Math.min(1, dragStartProgress + delta / (width * 0.42));
-      targetProgress = next;
-      if (next > 0.45) {
-        isDragging = false;
-        openCurtain();
-      }
+      const now = performance.now();
+      const dtMs = Math.max(4, now - lastDragTime);
+      const prevDelta = Math.abs(lastDragX - dragStartX);
+      const currDelta = Math.abs(e.clientX - dragStartX);
+      const instSpeed = (currDelta - prevDelta) / dtMs; // positive when parting further open
+      dragFlickSpeed = dragFlickSpeed * 0.6 + instSpeed * 0.4;
+      lastDragX = e.clientX;
+      lastDragTime = now;
+
+      targetProgress = clamp(dragStartProgress + currDelta / (width * 0.46), 0, 1);
     });
 
     function onUp() {
       if (!isDragging) return;
       isDragging = false;
-      if (targetProgress > 0.32) {
+      ptr.active = false;
+      if (openProgress > 0.3 || targetProgress > 0.34 || (dragFlickSpeed > 0.38 && targetProgress > 0.12)) {
+        openVelocity = Math.max(openVelocity, clamp(dragFlickSpeed * 1.4, 0, 2.2));
         openCurtain();
       } else {
         targetProgress = 0;
@@ -739,7 +1012,7 @@
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onUp);
     stage.addEventListener("pointerleave", () => {
-      ptr.active = false;
+      if (!isDragging) ptr.active = false;
     });
 
     if (openBtn) openBtn.addEventListener("click", openCurtain);

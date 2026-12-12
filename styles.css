@@ -431,18 +431,25 @@ body:not(.curtain-locked) .hero-bg {
 .hero-anim {
   opacity: 0;
   transform: translateY(14px);
-  transition: opacity 0.9s ease, transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 1.05s cubic-bezier(0.22, 1, 0.36, 1), transform 1.05s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 body:not(.curtain-locked) .hero-anim {
   opacity: 1;
   transform: translateY(0);
 }
-body:not(.curtain-locked) .hero-anim:nth-child(2) { transition-delay: 0.12s; }
-body:not(.curtain-locked) .hero-anim:nth-child(3) { transition-delay: 0.22s; }
-body:not(.curtain-locked) .hero-anim:nth-child(4) { transition-delay: 0.32s; }
-body:not(.curtain-locked) .hero-anim:nth-child(5) { transition-delay: 0.42s; }
-body:not(.curtain-locked) .hero-anim:nth-child(6) { transition-delay: 0.54s; }
+body:not(.curtain-locked) .hero-anim:nth-child(2) { transition-delay: 0.1s; }
+body:not(.curtain-locked) .hero-anim:nth-child(3) { transition-delay: 0.2s; }
+body:not(.curtain-locked) .hero-anim:nth-child(4) { transition-delay: 0.3s; }
+body:not(.curtain-locked) .hero-anim:nth-child(5) { transition-delay: 0.4s; }
+body:not(.curtain-locked) .hero-anim:nth-child(6) { transition-delay: 0.52s; }
+
+/* Keep hero typography steady behind the drapes while unfolding closed */
+body.curtain-closing .hero-anim {
+  opacity: 1;
+  transform: translateY(0);
+  transition-delay: 0s !important;
+}
 
 /* Pearl Curtain Stage — lives directly inside #hero so tied-back curtains frame Hero */
 .curtain-stage {
@@ -496,7 +503,7 @@ body:not(.curtain-locked) .hero-anim:nth-child(6) { transition-delay: 0.54s; }
   opacity: 0.45;
 }
 
-/* Center Curtain UI */
+/* Center Curtain UI — driven smoothly per-frame by spring openProgress */
 .curtain-ui {
   position: absolute;
   inset: 0;
@@ -507,13 +514,17 @@ body:not(.curtain-locked) .hero-anim:nth-child(6) { transition-delay: 0.54s; }
   padding: 68px 24px 48px;
   pointer-events: none;
   z-index: 24;
-  transition: opacity 0.4s ease, transform 0.4s ease;
+  will-change: opacity, transform;
 }
 
+.curtain-ui.ui-inactive,
 .curtain-stage.is-parted .curtain-ui {
-  opacity: 0 !important;
   pointer-events: none;
-  visibility: hidden;
+}
+
+.curtain-ui.ui-inactive .curtain-open-btn,
+.curtain-stage.is-parted .curtain-open-btn {
+  pointer-events: none;
 }
 
 .curtain-crest {
