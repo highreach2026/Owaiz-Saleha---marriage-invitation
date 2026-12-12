@@ -252,16 +252,29 @@
       harmonic.stop(t + 0.32);
     }
 
+    const bgMusic = $("#bg-music");
+    let musicStarted = false;
+
+    function playBgMusic() {
+      musicStarted = true;
+      if (!enabled || !bgMusic) return;
+      bgMusic.volume = 0.78;
+      bgMusic.play().catch(() => {});
+    }
+
+    function pauseBgMusic() {
+      if (bgMusic && !bgMusic.paused) bgMusic.pause();
+    }
+
     function setEnabled(flag) {
       enabled = flag;
-      const onIcon = $("#sound-icon-on");
-      const offIcon = $("#sound-icon-off");
-      const label = $("#sound-label");
       const btn = $("#sound-toggle-btn");
-      if (onIcon) onIcon.hidden = !flag;
-      if (offIcon) offIcon.hidden = flag;
-      if (label) label.textContent = flag ? "Sound" : "Muted";
       if (btn) btn.setAttribute("aria-pressed", String(flag));
+      if (!flag) {
+        pauseBgMusic();
+      } else if (musicStarted) {
+        playBgMusic();
+      }
     }
 
     const toggleBtn = $("#sound-toggle-btn");
@@ -272,7 +285,7 @@
       });
     }
 
-    return { playPearlClink, playSwatchChime, playCurtainOpenChord, playCurtainCloseChord, playSoftPop };
+    return { playPearlClink, playSwatchChime, playCurtainOpenChord, playCurtainCloseChord, playSoftPop, playBgMusic, pauseBgMusic };
   })();
 
   /* =========================================================================
@@ -1066,6 +1079,7 @@
       targetProgress = 1;
       if (ui) ui.classList.add("ui-inactive");
       SoundFX.playCurtainOpenChord();
+      SoundFX.playBgMusic();
       navigator.vibrate?.(12);
       startLoop();
     }
