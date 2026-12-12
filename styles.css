@@ -49,12 +49,12 @@ body {
     #dfd7c6;
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
+  -webkit-overflow-scrolling: touch;
 }
 
+/* Visual-only state while curtain is closed (never blocks native mobile scroll or pull-to-refresh) */
 body.curtain-locked {
-  overflow: hidden;
-  touch-action: none;
-  overscroll-behavior: none;
+  overflow-y: auto;
 }
 
 .monogram-heart {
@@ -465,7 +465,7 @@ body.curtain-closing .hero-anim {
   inset: 0;
   z-index: 20;
   overflow: hidden;
-  touch-action: none;
+  touch-action: pan-y;
   cursor: grab;
 }
 
@@ -542,15 +542,15 @@ body.curtain-closing .hero-anim {
   -webkit-backdrop-filter: blur(8px);
   border: 1px solid rgba(179, 154, 98, 0.42);
   border-radius: 999px;
-  padding: 13px 30px;
+  padding: 18px 42px;
   box-shadow: 0 12px 32px rgba(48, 38, 22, 0.14);
 }
 
 .curtain-monogram {
   display: block;
   font-family: var(--font-script);
-  font-size: 38px;
-  line-height: 1.05;
+  font-size: 76px;
+  line-height: 1.02;
   color: var(--ink);
 }
 

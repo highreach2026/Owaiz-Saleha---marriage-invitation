@@ -1173,6 +1173,17 @@
       targetProgress = clamp(dragStartProgress + currDelta / (width * 0.46), 0, 1);
     });
 
+    // Native scroll on mobile/desktop while curtain is closed smoothly parts the curtain
+    window.addEventListener(
+      "scroll",
+      () => {
+        if (!isParted && window.scrollY > 10) {
+          openCurtain();
+        }
+      },
+      { passive: true }
+    );
+
     // Mouse-wheel / trackpad downward scroll while curtain is closed smoothly parts the curtain
     stage.addEventListener(
       "wheel",
