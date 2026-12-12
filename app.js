@@ -215,13 +215,52 @@
       bell.stop(t + 0.45);
     }
 
+    const swatchScale = [783.99, 880.0, 987.77, 1174.66, 1318.5]; // G5–E6 metallic chime row
+    function playSwatchChime(idx = 0, intensity = 0.75) {
+      const ac = ensure();
+      if (!ac || !outBus) return;
+      const t = ac.currentTime;
+      const freq = swatchScale[((idx % swatchScale.length) + swatchScale.length) % swatchScale.length];
+
+      const osc = ac.createOscillator();
+      const harmonic = ac.createOscillator();
+      const gain = ac.createGain();
+      const hGain = ac.createGain();
+
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, t);
+      harmonic.type = "sine";
+      harmonic.frequency.setValueAtTime(freq * 2.756, t); // Metallic bell partial
+
+      const peak = Math.min(0.32, 0.16 + intensity * 0.14);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(peak, t + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.65);
+
+      hGain.gain.setValueAtTime(0.0001, t);
+      hGain.gain.exponentialRampToValueAtTime(peak * 0.34, t + 0.006);
+      hGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+
+      osc.connect(gain);
+      harmonic.connect(hGain);
+      gain.connect(outBus);
+      hGain.connect(outBus);
+
+      osc.start(t);
+      harmonic.start(t);
+      osc.stop(t + 0.68);
+      harmonic.stop(t + 0.32);
+    }
+
     function setEnabled(flag) {
       enabled = flag;
       const onIcon = $("#sound-icon-on");
       const offIcon = $("#sound-icon-off");
+      const label = $("#sound-label");
       const btn = $("#sound-toggle-btn");
       if (onIcon) onIcon.hidden = !flag;
       if (offIcon) offIcon.hidden = flag;
+      if (label) label.textContent = flag ? "Sound" : "Muted";
       if (btn) btn.setAttribute("aria-pressed", String(flag));
     }
 
@@ -233,7 +272,7 @@
       });
     }
 
-    return { playPearlClink, playCurtainOpenChord, playCurtainCloseChord, playSoftPop };
+    return { playPearlClink, playSwatchChime, playCurtainOpenChord, playCurtainCloseChord, playSoftPop };
   })();
 
   /* =========================================================================
@@ -1419,17 +1458,39 @@
     }
 
     let lastX = 0;
+    let lastBrushedIdx = -1;
     items.forEach((item, idx) => {
       item.btn.addEventListener("pointerenter", (e) => {
         const dir = e.clientX >= lastX ? -1 : 1;
         lastX = e.clientX;
         kick(idx, dir * 5.2);
+        SoundFX.playSwatchChime(idx, 0.72);
       });
       item.btn.addEventListener("click", () => {
         kick(idx, (Math.random() > 0.5 ? 1 : -1) * 7.8);
-        SoundFX.playPearlClink(0.35);
+        SoundFX.playSwatchChime(idx, 0.92);
       });
     });
+
+    // Touch & drag brushing across the swatch row on mobile
+    rack.addEventListener("pointermove", (e) => {
+      if (e.pointerType === "mouse") return;
+      const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest(".swatch-item");
+      if (!hit) {
+        lastBrushedIdx = -1;
+        return;
+      }
+      const idx = Number(hit.getAttribute("data-idx"));
+      if (Number.isInteger(idx) && idx !== lastBrushedIdx) {
+        const dir = e.clientX >= lastX ? -1 : 1;
+        lastX = e.clientX;
+        lastBrushedIdx = idx;
+        kick(idx, dir * 5.6);
+        SoundFX.playSwatchChime(idx, 0.8);
+      }
+    });
+    rack.addEventListener("pointerup", () => { lastBrushedIdx = -1; });
+    rack.addEventListener("pointercancel", () => { lastBrushedIdx = -1; });
   }
 
   /* =========================================================================
