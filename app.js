@@ -53,13 +53,14 @@
   }
 
   /* =========================================================================
-     Procedural Web Audio Foley (Delicate Pearl Chimes & Wax Seal)
+     Procedural Web Audio Foley (Boosted Crystalline Pearl Chimes & Harp)
      ========================================================================= */
   const SoundFX = (() => {
     let ctx = null;
+    let outBus = null;
     let enabled = true;
     let lastChime = 0;
-    const pentatonic = [1318.5, 1480.0, 1760.0, 1975.5, 2349.3, 2637.0]; // E6 pentatonic shimmer
+    const pentatonic = [880.0, 987.77, 1174.66, 1318.5, 1567.98, 1760.0]; // A5–A6 warm audible bell range
 
     function ensure() {
       if (!enabled) return null;
@@ -67,40 +68,107 @@
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return null;
         ctx = new AudioCtx();
+
+        // Warm master gain + soft dynamics limiter for loud, full, distortion-free playback
+        const master = ctx.createGain();
+        master.gain.value = 1.45;
+
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -8;
+        comp.knee.value = 12;
+        comp.ratio.value = 4;
+        comp.attack.value = 0.003;
+        comp.release.value = 0.22;
+
+        master.connect(comp);
+        comp.connect(ctx.destination);
+        outBus = master;
       }
       if (ctx.state === "suspended") ctx.resume().catch(() => {});
       return ctx;
     }
 
-    function playPearlClink(intensity = 0.5) {
+    // Wake AudioContext on first user touch/click anywhere
+    window.addEventListener("pointerdown", () => { if (enabled) ensure(); }, { passive: true, once: true });
+
+    function playPearlClink(intensity = 0.65) {
       const nowMs = performance.now();
-      if (nowMs - lastChime < 95) return;
+      if (nowMs - lastChime < 85) return;
       lastChime = nowMs;
       const ac = ensure();
-      if (!ac) return;
+      if (!ac || !outBus) return;
 
       const t = ac.currentTime;
-      const freq = pentatonic[Math.floor(Math.random() * pentatonic.length)] * (0.98 + Math.random() * 0.04);
+      const freq = pentatonic[Math.floor(Math.random() * pentatonic.length)] * (0.985 + Math.random() * 0.03);
+
+      // Warm bell fundamental
       const osc = ac.createOscillator();
       const gain = ac.createGain();
-      osc.type = "sine";
+      osc.type = "triangle";
       osc.frequency.setValueAtTime(freq, t);
 
-      const peak = Math.min(0.032, 0.01 + intensity * 0.02);
+      const peak = Math.min(0.34, 0.16 + intensity * 0.18);
       gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.exponentialRampToValueAtTime(peak, t + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);
+      gain.gain.exponentialRampToValueAtTime(peak, t + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.48);
 
       osc.connect(gain);
-      gain.connect(ac.destination);
+      gain.connect(outBus);
       osc.start(t);
-      osc.stop(t + 0.36);
+      osc.stop(t + 0.5);
+
+      // Crystalline octave shimmer overtone
+      const shimmer = ac.createOscillator();
+      const sGain = ac.createGain();
+      shimmer.type = "sine";
+      shimmer.frequency.setValueAtTime(freq * 2, t);
+      sGain.gain.setValueAtTime(0.0001, t);
+      sGain.gain.exponentialRampToValueAtTime(peak * 0.36, t + 0.008);
+      sGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+      shimmer.connect(sGain);
+      sGain.connect(outBus);
+      shimmer.start(t);
+      shimmer.stop(t + 0.3);
     }
 
     function playCurtainOpenChord() {
       const ac = ensure();
-      if (!ac) return;
-      const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+      if (!ac || !outBus) return;
+      const notes = [523.25, 659.25, 783.99, 987.77, 1046.5, 1318.5];
+      notes.forEach((freq, idx) => {
+        const t = ac.currentTime + idx * 0.08;
+        const osc = ac.createOscillator();
+        const overtone = ac.createOscillator();
+        const gain = ac.createGain();
+
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, t);
+        overtone.type = "sine";
+        overtone.frequency.setValueAtTime(freq * 2, t);
+
+        const oGain = ac.createGain();
+        oGain.gain.value = 0.28;
+
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(0.24, t + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 1.25);
+
+        osc.connect(gain);
+        overtone.connect(oGain);
+        oGain.connect(gain);
+        gain.connect(outBus);
+
+        osc.start(t);
+        overtone.start(t);
+        osc.stop(t + 1.3);
+        overtone.stop(t + 1.3);
+      });
+    }
+
+    function playCurtainCloseChord() {
+      const ac = ensure();
+      if (!ac || !outBus) return;
+      const notes = [1318.5, 1046.5, 987.77, 783.99, 659.25, 523.25];
       notes.forEach((freq, idx) => {
         const t = ac.currentTime + idx * 0.075;
         const osc = ac.createOscillator();
@@ -108,50 +176,43 @@
         osc.type = "triangle";
         osc.frequency.setValueAtTime(freq, t);
         gain.gain.setValueAtTime(0.0001, t);
-        gain.gain.exponentialRampToValueAtTime(0.022, t + 0.03);
-        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+        gain.gain.exponentialRampToValueAtTime(0.2, t + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 1.05);
         osc.connect(gain);
-        gain.connect(ac.destination);
+        gain.connect(outBus);
         osc.start(t);
-        osc.stop(t + 0.95);
-      });
-    }
-
-    function playCurtainCloseChord() {
-      const ac = ensure();
-      if (!ac) return;
-      const notes = [1174.66, 987.77, 783.99, 659.25, 523.25];
-      notes.forEach((freq, idx) => {
-        const t = ac.currentTime + idx * 0.07;
-        const osc = ac.createOscillator();
-        const gain = ac.createGain();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(freq, t);
-        gain.gain.setValueAtTime(0.0001, t);
-        gain.gain.exponentialRampToValueAtTime(0.017, t + 0.035);
-        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.78);
-        osc.connect(gain);
-        gain.connect(ac.destination);
-        osc.start(t);
-        osc.stop(t + 0.82);
+        osc.stop(t + 1.1);
       });
     }
 
     function playSoftPop() {
       const ac = ensure();
-      if (!ac) return;
+      if (!ac || !outBus) return;
       const t = ac.currentTime;
       const osc = ac.createOscillator();
       const gain = ac.createGain();
       osc.type = "sine";
-      osc.frequency.setValueAtTime(420, t);
-      osc.frequency.exponentialRampToValueAtTime(190, t + 0.09);
-      gain.gain.setValueAtTime(0.03, t);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+      osc.frequency.setValueAtTime(480, t);
+      osc.frequency.exponentialRampToValueAtTime(195, t + 0.11);
+      gain.gain.setValueAtTime(0.28, t);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
       osc.connect(gain);
-      gain.connect(ac.destination);
+      gain.connect(outBus);
       osc.start(t);
-      osc.stop(t + 0.12);
+      osc.stop(t + 0.15);
+
+      // Gentle chime accent
+      const bell = ac.createOscillator();
+      const bGain = ac.createGain();
+      bell.type = "triangle";
+      bell.frequency.setValueAtTime(1046.5, t + 0.02);
+      bGain.gain.setValueAtTime(0.0001, t + 0.02);
+      bGain.gain.exponentialRampToValueAtTime(0.14, t + 0.035);
+      bGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+      bell.connect(bGain);
+      bGain.connect(outBus);
+      bell.start(t + 0.02);
+      bell.stop(t + 0.45);
     }
 
     function setEnabled(flag) {
@@ -168,7 +229,7 @@
     if (toggleBtn) {
       toggleBtn.addEventListener("click", () => {
         setEnabled(!enabled);
-        if (enabled) playPearlClink(0.7);
+        if (enabled) playPearlClink(0.95);
       });
     }
 

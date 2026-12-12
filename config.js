@@ -41,7 +41,7 @@ window.INVITATION_CONFIG = {
     heading: "An Evening of Blessings",
     hint: "Rub the pearlescent veil with your finger to reveal",
     caption: "26th Jan 2027 · Bengaluru",
-    image: "assets/valima-keepsake.jpg"
+    image: "assets/valima-keepsake.png"
   },
 
   venues: [

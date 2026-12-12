@@ -238,7 +238,7 @@ body:not(.curtain-locked) .top-controls {
 .hero-bg {
   position: absolute;
   inset: 0;
-  background-image: url('assets/hero-garden.jpg');
+  background-image: url('assets/hero-garden.png');
   background-size: cover;
   background-position: center top;
   transform: scale(1.03);
@@ -673,10 +673,7 @@ body.curtain-closing .hero-anim {
   object-fit: cover;
   object-position: center;
   display: block;
-  mix-blend-mode: multiply;
-  filter: brightness(1.04) contrast(1.05);
-  -webkit-mask-image: radial-gradient(ellipse 90% 84% at 50% 50%, #000 62%, transparent 100%);
-  mask-image: radial-gradient(ellipse 90% 84% at 50% 50%, #000 62%, transparent 100%);
+  filter: drop-shadow(0 2px 4px rgba(58, 48, 30, 0.08));
 }
 
 .reveal {
@@ -749,7 +746,7 @@ body.curtain-closing .hero-anim {
   aspect-ratio: 3 / 4;
   border-radius: 172px 172px 12px 12px;
   overflow: hidden;
-  background: var(--card);
+  background: transparent;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -838,10 +835,7 @@ body.curtain-closing .hero-anim {
   object-fit: cover;
   object-position: center;
   display: block;
-  mix-blend-mode: multiply;
-  filter: brightness(1.04) contrast(1.05);
-  -webkit-mask-image: radial-gradient(ellipse 88% 84% at 50% 50%, #000 60%, transparent 100%);
-  mask-image: radial-gradient(ellipse 88% 84% at 50% 50%, #000 60%, transparent 100%);
+  filter: drop-shadow(0 3px 6px rgba(58, 48, 30, 0.09));
 }
 
 .welcome-body p {
@@ -872,10 +866,7 @@ body.curtain-closing .hero-anim {
   width: 100%;
   height: auto;
   display: block;
-  mix-blend-mode: multiply;
-  filter: brightness(1.035) contrast(1.04);
-  -webkit-mask-image: radial-gradient(ellipse 88% 84% at 50% 50%, #000 65%, transparent 100%);
-  mask-image: radial-gradient(ellipse 88% 84% at 50% 50%, #000 65%, transparent 100%);
+  filter: drop-shadow(0 6px 14px rgba(58, 48, 30, 0.08));
 }
 
 .venue-list {
@@ -1327,7 +1318,7 @@ body.curtain-closing .hero-anim {
   transform: rotateX(180deg);
   background:
     radial-gradient(circle at 50% 35%, rgba(243, 238, 227, 0.3), rgba(232, 224, 207, 0.6)),
-    url('assets/hero-garden.jpg') center/cover;
+    url('assets/hero-garden.png') center/cover;
 }
 
 .wax-seal {
